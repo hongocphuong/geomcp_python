@@ -1,4 +1,4 @@
-from geomcp_python.topology.point.rules import point_must_be_disjoint, point_must_coincide_with
+from geomcp_python.topology.point.rules import point_must_be_disjoint, point_must_coincide_with, point_must_be_covered_by_line, point_must_be_covered_by_endpoint_of
 
 
 def _point(lon, lat, feature_id=None):
@@ -70,4 +70,70 @@ def test_must_coincide_with_passes_when_all_sources_have_a_match():
     })
 
     assert result.text == "Topology check passed. All 1 points coincide with a reference point."
+    assert result.data == {"valid": True, "errors": []}
+
+
+def _line(coords):
+    return {"type": "Feature", "geometry": {"type": "LineString", "coordinates": coords}, "properties": {}}
+
+
+def test_must_be_covered_by_line_flags_point_off_the_line():
+    line = _line([[106.700, 10.805], [106.705, 10.805], [106.710, 10.805]])
+    point_on_line = _point(106.705, 10.805, "ONLINE")
+    point_off_line = _point(106.705, 10.900, "OFFLINE")
+
+    result = point_must_be_covered_by_line({
+        "sourceFeatures": [point_on_line, point_off_line],
+        "targetFeatures": [line],
+        "tolerance": 1.0,
+    })
+
+    assert result.text == "Topology check failed. 1 of 2 points violate Must Be Covered By Line."
+    assert len(result.data["errors"]) == 1
+    assert result.data["errors"][0]["sourceId"] == "OFFLINE"
+    assert result.data["errors"][0]["rule"] == "topologyPointMustBeCoveredByLine"
+
+
+def test_must_be_covered_by_line_passes_for_point_on_line():
+    line = _line([[106.700, 10.805], [106.705, 10.805], [106.710, 10.805]])
+    point_on_line = _point(106.705, 10.805, "ONLINE")
+
+    result = point_must_be_covered_by_line({
+        "sourceFeatures": [point_on_line],
+        "targetFeatures": [line],
+        "tolerance": 1.0,
+    })
+
+    assert result.text == "Topology check passed. All 1 points are covered by lines."
+    assert result.data == {"valid": True, "errors": []}
+
+
+def test_must_be_covered_by_endpoint_of_flags_point_at_line_midpoint():
+    line = _line([[106.700, 10.805], [106.705, 10.805], [106.710, 10.805]])
+    point_at_endpoint = _point(106.700, 10.805, "ENDPT")
+    point_at_midpoint = _point(106.705, 10.805, "MIDPT")
+
+    result = point_must_be_covered_by_endpoint_of({
+        "sourceFeatures": [point_at_endpoint, point_at_midpoint],
+        "targetFeatures": [line],
+        "tolerance": 1.0,
+    })
+
+    assert result.text == "Topology check failed. 1 of 2 points violate Must Be Covered By Endpoint Of."
+    assert len(result.data["errors"]) == 1
+    assert result.data["errors"][0]["sourceId"] == "MIDPT"
+    assert result.data["errors"][0]["rule"] == "topologyPointMustBeCoveredByEndpointOf"
+
+
+def test_must_be_covered_by_endpoint_of_passes_for_point_at_line_end():
+    line = _line([[106.700, 10.805], [106.705, 10.805], [106.710, 10.805]])
+    point_at_endpoint = _point(106.700, 10.805, "ENDPT")
+
+    result = point_must_be_covered_by_endpoint_of({
+        "sourceFeatures": [point_at_endpoint],
+        "targetFeatures": [line],
+        "tolerance": 1.0,
+    })
+
+    assert result.text == "Topology check passed. All 1 points are covered by line endpoints."
     assert result.data == {"valid": True, "errors": []}
