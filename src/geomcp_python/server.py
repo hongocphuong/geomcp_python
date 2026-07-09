@@ -8,11 +8,13 @@ from mcp.server.stdio import stdio_server
 
 from geomcp_python.registry import ToolRegistry
 from geomcp_python.spatial_index.geohash_tools import register_geohash_tools
+from geomcp_python.topology.point.rules import register_point_rules
 
 
 def build_registry() -> ToolRegistry:
     registry = ToolRegistry()
     register_geohash_tools(registry)
+    register_point_rules(registry)
     return registry
 
 
