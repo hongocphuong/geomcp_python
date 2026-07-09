@@ -137,3 +137,96 @@ def test_must_be_covered_by_endpoint_of_passes_for_point_at_line_end():
 
     assert result.text == "Topology check passed. All 1 points are covered by line endpoints."
     assert result.data == {"valid": True, "errors": []}
+
+
+from geomcp_python.registry import ToolRegistry
+from geomcp_python.topology.point.rules import (
+    RULE_MUST_BE_COVERED_BY_BOUNDARY_OF_POLYGON,
+    RULE_MUST_BE_COVERED_BY_ENDPOINT_OF,
+    RULE_MUST_BE_COVERED_BY_LINE,
+    RULE_MUST_BE_DISJOINT,
+    RULE_MUST_BE_PROPERLY_INSIDE_POLYGON,
+    RULE_MUST_COINCIDE_WITH,
+    point_must_be_covered_by_boundary_of_polygon,
+    point_must_be_properly_inside_polygon,
+    register_point_rules,
+)
+
+
+def _polygon(coords_rings):
+    return {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": coords_rings}, "properties": {}}
+
+
+_SQUARE_RING = [[106.70, 10.80], [106.70, 10.81], [106.71, 10.81], [106.71, 10.80], [106.70, 10.80]]
+
+
+def test_must_be_covered_by_boundary_of_polygon_flags_interior_and_exterior_points():
+    polygon = _polygon([_SQUARE_RING])
+    interior = _point(106.705, 10.805, "INSIDE")
+    boundary = _point(106.70, 10.805, "BOUNDARY")
+    exterior = _point(106.72, 10.805, "OUTSIDE")
+
+    result = point_must_be_covered_by_boundary_of_polygon({
+        "sourceFeatures": [interior, boundary, exterior],
+        "targetFeatures": [polygon],
+        "tolerance": 1.0,
+    })
+
+    assert result.text == "Topology check failed. 2 of 3 points violate Must Be Covered By Boundary Of Polygon."
+    flagged_ids = {e["sourceId"] for e in result.data["errors"]}
+    assert flagged_ids == {"INSIDE", "OUTSIDE"}
+    for error in result.data["errors"]:
+        assert error["rule"] == RULE_MUST_BE_COVERED_BY_BOUNDARY_OF_POLYGON
+
+
+def test_must_be_properly_inside_polygon_flags_boundary_and_exterior_points():
+    polygon = _polygon([_SQUARE_RING])
+    interior = _point(106.705, 10.805, "INSIDE")
+    boundary = _point(106.70, 10.805, "BOUNDARY")
+    exterior = _point(106.72, 10.805, "OUTSIDE")
+
+    result = point_must_be_properly_inside_polygon({
+        "sourceFeatures": [interior, boundary, exterior],
+        "targetFeatures": [polygon],
+        "tolerance": 1.0,
+    })
+
+    assert result.text == "Topology check failed. 2 of 3 points violate Must Be Properly Inside Polygon."
+    flagged_ids = {e["sourceId"] for e in result.data["errors"]}
+    assert flagged_ids == {"BOUNDARY", "OUTSIDE"}
+    for error in result.data["errors"]:
+        assert error["rule"] == RULE_MUST_BE_PROPERLY_INSIDE_POLYGON
+
+
+def test_must_be_properly_inside_polygon_excludes_points_in_a_hole():
+    polygon_with_hole = _polygon([
+        _SQUARE_RING,
+        [[106.704, 10.804], [106.704, 10.806], [106.706, 10.806], [106.706, 10.804], [106.704, 10.804]],
+    ])
+    point_in_hole = _point(106.705, 10.805, "INHOLE")
+
+    result = point_must_be_properly_inside_polygon({
+        "sourceFeatures": [point_in_hole],
+        "targetFeatures": [polygon_with_hole],
+        "tolerance": 1.0,
+    })
+
+    assert result.text == "Topology check failed. 1 of 1 points violate Must Be Properly Inside Polygon."
+    assert result.data["errors"][0]["sourceId"] == "INHOLE"
+
+
+def test_register_point_rules_registers_all_six_rules():
+    registry = ToolRegistry()
+    register_point_rules(registry)
+
+    names = {t.name for t in registry.list_tools()}
+    assert names == {
+        RULE_MUST_BE_DISJOINT,
+        RULE_MUST_COINCIDE_WITH,
+        RULE_MUST_BE_COVERED_BY_LINE,
+        RULE_MUST_BE_COVERED_BY_ENDPOINT_OF,
+        RULE_MUST_BE_COVERED_BY_BOUNDARY_OF_POLYGON,
+        RULE_MUST_BE_PROPERLY_INSIDE_POLYGON,
+    }
+    for tool in registry.list_tools():
+        assert tool.output_schema is not None
