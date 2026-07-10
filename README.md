@@ -25,7 +25,7 @@ uv run pytest tests/ -v
 ## Status
 
 - [x] Plan 1: Foundation + Geohash (`geohashEncode`, `geohashDecode`, `geohashNeighbors`)
-- [ ] Plan 2: TopologyPoint (9 rules)
+- [x] Plan 2: TopologyPoint (6 rules — see plan doc for a scope correction vs. the original design's "9 rules")
 - [ ] Plan 3: TopologyLine (16 rules)
 - [ ] Plan 4: TopologyPolygon (10 rules)
 - [ ] Plan 5: SpatialIndex H3
